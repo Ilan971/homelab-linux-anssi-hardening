@@ -1,0 +1,58 @@
+---
+- name: Installer le serveur OpenSSH
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Créer le compte d'administration dédié (sans mot de passe interactif)
+  ansible.builtin.user:
+    name: "{{ homelab_admin_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+    password_lock: true
+    create_home: true
+    state: present
+
+- name: Sécuriser le répertoire ~/.ssh de l'administrateur (0700)
+  ansible.builtin.file:
+    path: "/home/{{ homelab_admin_user }}/.ssh"
+    owner: "{{ homelab_admin_user }}"
+    group: "{{ homelab_admin_user }}"
+    mode: "0700"
+    state: directory
+
+- name: S'assurer que le répertoire /run/sshd existe pour validation sshd -t
+  ansible.builtin.file:
+    path: /run/sshd
+    owner: root
+    group: root
+    mode: "0755"
+    state: directory
+
+- name: S'assurer que /etc/ssh/sshd_config.d existe
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d
+    owner: root
+    group: root
+    mode: "0755"
+    state: directory
+
+- name: Restreindre les permissions de /etc/ssh/sshd_config (0600)
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Déployer le durcissement SSH conforme ANSSI BP-028 (validation sshd -t)
+  ansible.builtin.template:
+    src: 99-anssi-bp028.conf.j2
+    dest: /etc/ssh/sshd_config.d/99-anssi-bp028.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: Reload sshd

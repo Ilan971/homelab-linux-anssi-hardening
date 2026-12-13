@@ -1,0 +1,17 @@
+---
+# Plan d'adressage cloisonné 3 zones + VPN WireGuard
+homelab_lan_subnet: "10.10.10.0/24"
+homelab_admin_ip: "10.10.10.10/32"
+homelab_dmz_subnet: "10.10.20.0/24"
+homelab_sec_subnet: "10.10.30.0/24"
+homelab_siem_ip: "10.10.30.10/32"
+homelab_vpn_subnet: "10.10.40.0/24"
+
+# Politique SSH (ANSSI BP-028)
+homelab_admin_user: "admin"
+homelab_ssh_port: 22
+homelab_ssh_allowed_users:
+  - "admin"
+
+# Contrôle d'exécution en conteneur CI (évite reload sysctl/systemd impossible sans priv)
+homelab_is_container: false

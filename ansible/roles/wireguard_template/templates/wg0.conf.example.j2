@@ -1,0 +1,16 @@
+# Modèle de serveur VPN WireGuard (copier vers wg0.conf après génération locale des clés)
+# Générer les clés sur le serveur : umask 077 && wg genkey | tee server.key | wg pubkey > server.pub
+# NE JAMAIS COMMITER DE CLE PRIVEE DANS GIT
+
+[Interface]
+Address = 10.10.40.1/24
+ListenPort = 51820
+PrivateKey = <SERVER_KEY>
+SaveConfig = false
+
+# Pair d'administration distant (accès limité au sous-réseau VPN {{ homelab_vpn_subnet }})
+[Peer]
+PublicKey = <CLIENT_PUB>
+PresharedKey = <OPTIONAL_PSK>
+AllowedIPs = 10.10.40.10/32
+PersistentKeepalive = 25

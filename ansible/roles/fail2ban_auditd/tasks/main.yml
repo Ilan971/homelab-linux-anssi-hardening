@@ -1,0 +1,60 @@
+---
+- name: Installer Fail2ban et Auditd (détection & journalisation ANSSI BP-028)
+  ansible.builtin.apt:
+    name:
+      - fail2ban
+      - auditd
+      - audispd-plugins
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Déployer la prison Fail2ban SSH durcie
+  ansible.builtin.template:
+    src: sshd-anssi.local.j2
+    dest: /etc/fail2ban/jail.d/sshd-anssi.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: S'assurer que /etc/audit/rules.d existe
+  ansible.builtin.file:
+    path: /etc/audit/rules.d
+    owner: root
+    group: root
+    mode: "0750"
+    state: directory
+
+- name: Déployer les règles Auditd conformes ANSSI BP-028 (intégrité & élévation de privilèges)
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/99-anssi-bp028.rules
+    owner: root
+    group: root
+    mode: "0640"
+    content: |
+      # Règles Auditd — Surveillance fichiers sensibles & privilèges (ANSSI BP-028)
+      -w /etc/passwd -p wa -k identity
+      -w /etc/group -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/gshadow -p wa -k identity
+      -w /etc/sudoers -p wa -k sudoers_changes
+      -w /etc/sudoers.d/ -p wa -k sudoers_changes
+      -w /etc/ssh/sshd_config -p wa -k sshd_config
+      -w /etc/ssh/sshd_config.d/ -p wa -k sshd_config
+      -w /etc/nftables.conf -p wa -k firewall_changes
+      -w /var/log/auth.log -p wa -k auth_log_tamper
+      -a always,exit -F arch=b64 -S execve -C uid!=euid -F euid=0 -k setuid_exec
+      -a always,exit -F arch=b64 -S adjtimex,settimeofday -k time_change
+      -a always,exit -F arch=b64 -S init_module,delete_module -k kernel_modules
+  notify: Restart auditd
+
+- name: Activer Fail2ban et Auditd au démarrage
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - fail2ban
+    - auditd
+  when: not homelab_is_container | bool

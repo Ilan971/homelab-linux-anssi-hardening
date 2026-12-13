@@ -1,0 +1,26 @@
+# Secrets, clés privées & certificats (NE JAMAIS COMMITER)
+*.key
+*.pem
+*.p12
+*.pfx
+*id_ed25519*
+*id_rsa*
+*.ovpn
+wg*.conf
+!wg*.conf.example
+.env
+.env.*
+!.env.example
+*vault_pass*
+*secret*
+
+# Artefacts & logs temporaires
+*.retry
+*.log
+*.pcap
+*.pcapng
+reports/
+.ansible/
+__pycache__/
+.DS_Store
+Thumbs.db

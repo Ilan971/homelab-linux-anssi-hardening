@@ -1,0 +1,6 @@
+---
+- name: Reload sshd
+  ansible.builtin.service:
+    name: ssh
+    state: reloaded
+  when: not homelab_is_container | bool

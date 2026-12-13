@@ -1,0 +1,12 @@
+[DEFAULT]
+bantime  = 1h
+findtime = 10m
+maxretry = 3
+banaction = nftables-multiport
+
+[sshd]
+enabled  = true
+port     = {{ homelab_ssh_port }}
+mode     = aggressive
+maxretry = 3
+bantime  = 2h

@@ -1,0 +1,16 @@
+---
+- name: Créer le répertoire de configuration WireGuard (0700)
+  ansible.builtin.file:
+    path: /etc/wireguard
+    owner: root
+    group: root
+    mode: "0700"
+    state: directory
+
+- name: Déployer le modèle durci WireGuard VPN sans aucune clé privée (wg0.conf.example)
+  ansible.builtin.template:
+    src: wg0.conf.example.j2
+    dest: /etc/wireguard/wg0.conf.example
+    owner: root
+    group: root
+    mode: "0600"

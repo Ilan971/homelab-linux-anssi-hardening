@@ -1,0 +1,24 @@
+---
+- name: Installer nftables pour le pare-feu hôte Default Deny
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Déployer la politique pare-feu hôte nftables (Default Deny)
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: "/usr/sbin/nft -c -f %s"
+  notify: Reload nftables
+
+- name: Activer le service nftables au démarrage
+  ansible.builtin.service:
+    name: nftables
+    enabled: true
+    state: started
+  when: not homelab_is_container | bool

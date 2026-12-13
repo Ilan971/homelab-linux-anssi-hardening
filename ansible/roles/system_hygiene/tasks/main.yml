@@ -1,0 +1,152 @@
+---
+- name: Mettre à jour le cache APT et installer les paquets de sécurité de base
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - apt-listchanges
+      - libpam-pwquality
+      - acl
+      - rsyslog
+      - debsums
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configurer les mises à jour de sécurité automatiques (unattended-upgrades)
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+
+- name: Appliquer un umask restrictif 027 et un timeout de session shell (ANSSI BP-028)
+  ansible.builtin.copy:
+    dest: /etc/profile.d/99-anssi-umask-timeout.sh
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Durcissement session shell — ANSSI BP-028
+      umask 027
+      readonly TMOUT=900
+      export TMOUT
+
+- name: Durcir /etc/login.defs (UMASK 027, expiration mots de passe, SHA512/YESCRYPT)
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - { regexp: '^#?UMASK\s+', line: 'UMASK           027' }
+    - { regexp: '^#?PASS_MAX_DAYS\s+', line: 'PASS_MAX_DAYS   90' }
+    - { regexp: '^#?PASS_MIN_DAYS\s+', line: 'PASS_MIN_DAYS   1' }
+    - { regexp: '^#?PASS_WARN_AGE\s+', line: 'PASS_WARN_AGE   14' }
+    - { regexp: '^#?SHA_CRYPT_MIN_ROUNDS\s+', line: 'SHA_CRYPT_MIN_ROUNDS 10000' }
+
+- name: Renforcer la politique de complexité des mots de passe (pwquality)
+  ansible.builtin.copy:
+    dest: /etc/security/pwquality.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Politique mots de passe — ANSSI BP-028
+      minlen = 14
+      dcredit = -1
+      ucredit = -1
+      lcredit = -1
+      ocredit = -1
+      difok = 4
+      maxrepeat = 3
+      enforce_for_root
+
+- name: Désactiver les core dumps pour éviter toute fuite mémoire sensible
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/99-anssi-no-coredumps.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      * hard core 0
+      * soft core 0
+
+- name: Désactiver les systèmes de fichiers et protocoles réseau inutiles (modprobe blacklist)
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/99-anssi-blacklist.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Systèmes de fichiers rares désactivés (ANSSI BP-028)
+      install cramfs /bin/true
+      install freevxfs /bin/true
+      install jffs2 /bin/true
+      install hfs /bin/true
+      install hfsplus /bin/true
+      install squashfs /bin/true
+      install udf /bin/true
+      # Protocoles réseau inutilisés désactivés
+      install dccp /bin/true
+      install sctp /bin/true
+      install rds /bin/true
+      install tipc /bin/true
+
+- name: Appliquer les permissions strictes sur les fichiers critiques d'authentification
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/passwd, group: root, mode: "0644" }
+    - { path: /etc/group, group: root, mode: "0644" }
+    - { path: /etc/shadow, group: shadow, mode: "0640" }
+    - { path: /etc/gshadow, group: shadow, mode: "0640" }
+
+- name: Restreindre l'accès aux répertoires cron (root uniquement)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: root
+    group: root
+    mode: "0700"
+    state: directory
+  loop:
+    - /etc/cron.d
+    - /etc/cron.daily
+    - /etc/cron.hourly
+    - /etc/cron.weekly
+    - /etc/cron.monthly
+
+- name: Vérifier la présence de /etc/crontab
+  ansible.builtin.stat:
+    path: /etc/crontab
+  register: system_hygiene_crontab
+
+- name: Restreindre /etc/crontab à root (mode 0600)
+  ansible.builtin.file:
+    path: /etc/crontab
+    owner: root
+    group: root
+    mode: "0600"
+    state: file
+  when: system_hygiene_crontab.stat.exists
+
+- name: Déployer la bannière légale d'avertissement (/etc/issue et /etc/issue.net)
+  ansible.builtin.copy:
+    dest: "{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      ========================================================================
+      ACCES RESTREINT — SYSTEME D'INFORMATION DURCI (ANSSI BP-028)
+      Toute connexion non autorisee est interdite et journalisee.
+      ========================================================================
+  loop:
+    - /etc/issue
+    - /etc/issue.net

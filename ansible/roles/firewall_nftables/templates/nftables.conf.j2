@@ -1,0 +1,39 @@
+#!/usr/sbin/nft -f
+# Pare-feu hôte nftables — Défense en profondeur (Default Deny) — Géré par Ansible
+
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Boucle locale et connexions déjà établies
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMP limité en débit (diagnostic réseau sans flood)
+        ip protocol icmp icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 5/second accept
+
+        # Administration SSH autorisée UNIQUEMENT depuis le poste d'administration LAN
+        ip saddr {{ homelab_admin_ip }} tcp dport {{ homelab_ssh_port }} ct state new limit rate 10/minute accept
+
+        # Service Web DMZ exposé uniquement en HTTPS (443/TCP)
+        tcp dport 443 ct state new accept
+
+        # Journalisation des tentatives refusées (limitation anti-saturation logs)
+        limit rate 5/minute log prefix "[NFT-INPUT-DROP] " flags all counter drop
+        counter drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+
+        # Défense en profondeur : interdit tout pivot sortant DMZ -> LAN Admin
+        ip daddr {{ homelab_lan_subnet }} ct state new log prefix "[NFT-PIVOT-BLOCK] " counter drop
+    }
+}
