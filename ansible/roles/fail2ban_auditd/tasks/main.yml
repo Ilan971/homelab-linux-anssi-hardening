@@ -57,4 +57,4 @@
   loop:
     - fail2ban
     - auditd
-  when: not homelab_is_container | bool
+  when: not (homelab_is_container | bool)

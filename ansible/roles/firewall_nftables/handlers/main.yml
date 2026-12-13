@@ -3,4 +3,4 @@
   ansible.builtin.service:
     name: nftables
     state: reloaded
-  when: not homelab_is_container | bool
+  when: not (homelab_is_container | bool)

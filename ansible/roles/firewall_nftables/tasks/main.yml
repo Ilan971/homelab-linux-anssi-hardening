@@ -21,4 +21,4 @@
     name: nftables
     enabled: true
     state: started
-  when: not homelab_is_container | bool
+  when: not (homelab_is_container | bool)

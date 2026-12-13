@@ -42,11 +42,16 @@
     line: "{{ item.line }}"
     state: present
   loop:
-    - { regexp: '^#?UMASK\s+', line: 'UMASK           027' }
-    - { regexp: '^#?PASS_MAX_DAYS\s+', line: 'PASS_MAX_DAYS   90' }
-    - { regexp: '^#?PASS_MIN_DAYS\s+', line: 'PASS_MIN_DAYS   1' }
-    - { regexp: '^#?PASS_WARN_AGE\s+', line: 'PASS_WARN_AGE   14' }
-    - { regexp: '^#?SHA_CRYPT_MIN_ROUNDS\s+', line: 'SHA_CRYPT_MIN_ROUNDS 10000' }
+    - regexp: '^#?UMASK\s+'
+      line: 'UMASK           027'
+    - regexp: '^#?PASS_MAX_DAYS\s+'
+      line: 'PASS_MAX_DAYS   90'
+    - regexp: '^#?PASS_MIN_DAYS\s+'
+      line: 'PASS_MIN_DAYS   1'
+    - regexp: '^#?PASS_WARN_AGE\s+'
+      line: 'PASS_WARN_AGE   14'
+    - regexp: '^#?SHA_CRYPT_MIN_ROUNDS\s+'
+      line: 'SHA_CRYPT_MIN_ROUNDS 10000'
 
 - name: Renforcer la politique de complexité des mots de passe (pwquality)
   ansible.builtin.copy:
@@ -103,10 +108,18 @@
     group: "{{ item.group }}"
     mode: "{{ item.mode }}"
   loop:
-    - { path: /etc/passwd, group: root, mode: "0644" }
-    - { path: /etc/group, group: root, mode: "0644" }
-    - { path: /etc/shadow, group: shadow, mode: "0640" }
-    - { path: /etc/gshadow, group: shadow, mode: "0640" }
+    - path: /etc/passwd
+      group: root
+      mode: "0644"
+    - path: /etc/group
+      group: root
+      mode: "0644"
+    - path: /etc/shadow
+      group: shadow
+      mode: "0640"
+    - path: /etc/gshadow
+      group: shadow
+      mode: "0640"
 
 - name: Restreindre l'accès aux répertoires cron (root uniquement)
   ansible.builtin.file:

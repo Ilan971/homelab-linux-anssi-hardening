@@ -3,10 +3,10 @@
   ansible.builtin.service:
     name: fail2ban
     state: restarted
-  when: not homelab_is_container | bool
+  when: not (homelab_is_container | bool)
 
 - name: Restart auditd
   ansible.builtin.service:
     name: auditd
     state: restarted
-  when: not homelab_is_container | bool
+  when: not (homelab_is_container | bool)
