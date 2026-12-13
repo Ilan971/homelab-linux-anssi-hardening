@@ -52,7 +52,7 @@ assert_block "ACCÈS INTERDIT : LAN Admin (10.10.10.10) -> SEC SIEM SSH (10.10.3
 assert_block "ACCÈS DIRECT INTERDIT : DMZ Web (10.10.20.10) -> fw-router (10.10.20.100:22)" homelab-dmz-web 10.10.20.100 22
 
 echo "=== Vérification exécution non-root des services socat (uid=10001 netnode) ==="
-if ! docker exec homelab-dmz-web ps -o user,comm | grep -qE '^[[:space:]]*(netnode|10001)[[:space:]]+socat$'; then
+if ! docker exec homelab-dmz-web ps -o user,comm | grep -qE '^[[:space:]]*(netnode|10001)[[:space:]]+socat1?$'; then
   echo "ERREUR : socat ne tourne pas sous l'utilisateur non-root netnode !"
   exit 1
 fi

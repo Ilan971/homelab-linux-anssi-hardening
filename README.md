@@ -71,14 +71,15 @@ flowchart LR
 
 ## Preuves d'exécution CI/CD vérifiées (GitHub Actions)
 
-Résultats réels vérifiés sur [**Run #4 (`ab146fb`) — 4/4 portes vertes en 2m 54s (0 erreur)**](https://github.com/Ilan971/homelab-linux-anssi-hardening/actions/runs/49157194344) :
+Résultats réels vérifiés sur GitHub Actions (**4/4 portes vertes, 0 erreur**) :
 
 | Mesure vérifiée en direct | Résultat prouvé | Artefact / Preuve CI |
 | :--- | :--- | :--- |
-| **Lynis Hardening Index (Debian 12)** | **`55 / 100` → `70 / 100` (`+15 points`)** *(en conteneur sans noyau/partitions dédiées — voir ADR-05)* | `lynis-anssi-audit-report` (`17.6 KB`) |
+| **Lynis Hardening Index (Debian 12)** | **`55 / 100` → `77 / 100` (`+22 points`)**, warning paquets vulnérables `[PKGS-7392]` **éliminé** *(en conteneur sans noyau/partitions dédiées — voir ADR-05)* | `lynis-anssi-audit-report` (`18.2 KB`) |
 | **Idempotence Ansible (2e exécution)** | **`changed=0, unreachable=0, failed=0`** sur les 6 rôles | `lynis-anssi-audit-report` (`ansible-pass2.txt`) |
-| **Contrôles ANSSI BP-028 automatisés** | **`27 / 27` validés** (`sshd -T`, `nft -c -f`, `sysctl`, `auditd`, `fail2ban`, `umask 027`, `pwquality`, permissions) | `lynis-anssi-audit-report` (`anssi-bp028-checks.txt`) |
-| **Cloisonnement 3 zones (`LAN / DMZ / SEC`)** | **4 flux autorisés ✅ / 4 pivots latéraux bloqués & comptés (`DMZ ↛ LAN`, `DMZ ↛ SEC:22,443`) 🚫** | `network-segmentation-proof` (`1.47 KB` — compteurs `nftables` + capture `tcpdump`) |
+| **Contrôles ANSSI BP-028 automatisés** | **`34 / 34` validés** (`sshd -T`, `nft -c -f`, `sysctl`, `auditd`, `fail2ban`, `faillock`, `umask 027`, `pwquality`, `/etc/cron.allow`, permissions) | `lynis-anssi-audit-report` (`anssi-bp028-checks.txt`) |
+| **Sondes d'attaque SSH en direct (`sshd` live)** | Connexion `root` **rejetée 🚫**, mot de passe **rejeté 🚫**, clé **Ed25519 `admin` validée ✅** | `lynis-anssi-audit-report` (`ssh-live-probes.txt`) |
+| **Cloisonnement 3 zones (`LAN / DMZ / SEC`)** | **4 flux autorisés ✅ / 5 attaques & pivots bloqués et comptés (`DMZ ↛ LAN`, `DMZ ↛ fw-router input`, `DMZ ↛ SEC:22,443`) 🚫**, services `socat` en **non-root (`netnode`)** ✅ | `network-segmentation-proof` (`nftables` + `tcpdump`) |
 | **Qualité Infra & Secrets** | **0 secret (Gitleaks)**, **0 erreur (`yamllint`, `ansible-lint`, `ShellCheck`, `Trivy Config`)** | Gates 1 & 2 ✅ |
 
 ---

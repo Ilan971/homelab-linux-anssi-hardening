@@ -9,7 +9,7 @@ RUN apk add --no-cache \
         su-exec \
         tcpdump \
     && adduser -D -u 10001 netnode \
-    && setcap 'cap_net_bind_service=+ep' /usr/bin/socat
+    && setcap 'cap_net_bind_service=+ep' "$(readlink -f /usr/bin/socat)"
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=3s --retries=3 \
     CMD ip link show lo >/dev/null 2>&1 || exit 1
