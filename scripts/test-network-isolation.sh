@@ -44,11 +44,19 @@ assert_allow "LAN Admin (10.10.10.10) -> DMZ Web (10.10.20.10:443)" homelab-admi
 assert_allow "LAN Admin (10.10.10.10) -> SEC SIEM GUI (10.10.30.10:443)" homelab-admin-lan 10.10.30.10 443
 assert_allow "DMZ Web (10.10.20.10) -> SEC SIEM Agent (10.10.30.10:1514)" homelab-dmz-web 10.10.30.10 1514
 
-# Flux interdits (tentatives de pivot latéral)
+# Flux interdits (tentatives de pivot latéral + accès direct au routeur)
 assert_block "PIVOT INTERDIT : DMZ Web (10.10.20.10) -> LAN Admin (10.10.10.10:22)" homelab-dmz-web 10.10.10.10 22
 assert_block "PIVOT INTERDIT : DMZ Web (10.10.20.10) -> SEC SIEM SSH (10.10.30.10:22)" homelab-dmz-web 10.10.30.10 22
 assert_block "PIVOT INTERDIT : DMZ Web (10.10.20.10) -> SEC SIEM GUI (10.10.30.10:443)" homelab-dmz-web 10.10.30.10 443
 assert_block "ACCÈS INTERDIT : LAN Admin (10.10.10.10) -> SEC SIEM SSH (10.10.30.10:22)" homelab-admin-lan 10.10.30.10 22
+assert_block "ACCÈS DIRECT INTERDIT : DMZ Web (10.10.20.10) -> fw-router (10.10.20.100:22)" homelab-dmz-web 10.10.20.100 22
+
+echo "=== Vérification exécution non-root des services socat (uid=10001 netnode) ==="
+if ! docker exec homelab-dmz-web ps -o user,comm | grep -qE '^[[:space:]]*(netnode|10001)[[:space:]]+socat$'; then
+  echo "ERREUR : socat ne tourne pas sous l'utilisateur non-root netnode !"
+  exit 1
+fi
+echo "Services socat vérifiés en non-root (netnode) ✅"
 
 sleep 1
 
@@ -56,9 +64,14 @@ echo "=== Vérification des compteurs DROP nftables sur fw-router ==="
 NFT_DUMP="$(docker exec homelab-fw-router nft list ruleset)"
 printf '%s\n' "${NFT_DUMP}" | tee "${REPORT_DIR}/nftables-counters.txt"
 
-# Vérifier que la règle de blocage DMZ -> LAN a bien intercepté des paquets (packets > 0)
+# Vérifier que la règle de blocage DMZ -> LAN ET input routeur ont bien intercepté des paquets
 if ! grep -E 'ip saddr 10\.10\.20\.0/24 ip daddr 10\.10\.10\.0/24 counter packets [1-9]' <<< "${NFT_DUMP}"; then
   echo "ERREUR : le compteur de blocage DMZ -> LAN est resté à 0 !"
+  exit 1
+fi
+
+if ! grep -E 'counter packets [1-9].*FW-ROUTER-INPUT-DROP' <<< "${NFT_DUMP}"; then
+  echo "ERREUR : le compteur de blocage input sur fw-router est resté à 0 !"
   exit 1
 fi
 

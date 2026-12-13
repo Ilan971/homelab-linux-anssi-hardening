@@ -34,6 +34,10 @@ table inet filter {
         type filter hook output priority filter; policy accept;
 
         # Défense en profondeur : interdit tout pivot sortant DMZ -> LAN Admin
-        ip daddr {{ homelab_lan_subnet }} ct state new log prefix "[NFT-PIVOT-BLOCK] " counter drop
+        ip daddr {{ homelab_lan_subnet }} ct state new log prefix "[NFT-PIVOT-LAN-BLOCK] " counter drop
+
+        # Défense en profondeur : DMZ -> SEC autorisé UNIQUEMENT vers le collecteur SIEM (1514/TCP)
+        ip daddr {{ homelab_siem_ip }} tcp dport 1514 ct state new accept
+        ip daddr {{ homelab_sec_subnet }} ct state new log prefix "[NFT-PIVOT-SEC-BLOCK] " counter drop
     }
 }

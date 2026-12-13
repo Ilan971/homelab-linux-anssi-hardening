@@ -13,14 +13,22 @@ AllowUsers {{ homelab_ssh_allowed_users | join(' ') }}
 # Limitation des abus et surfaces d'attaque
 MaxAuthTries 3
 MaxSessions 2
+MaxStartups 10:30:60
 LoginGraceTime 30
 ClientAliveInterval 300
 ClientAliveCountMax 2
+TCPKeepAlive no
+StrictModes yes
+IgnoreRhosts yes
+HostbasedAuthentication no
 X11Forwarding no
 AllowTcpForwarding no
 AllowAgentForwarding no
+AllowStreamLocalForwarding no
+PermitTunnel no
 PermitUserEnvironment no
 DisableForwarding yes
+PrintLastLog yes
 Compression no
 UseDNS no
 

@@ -22,6 +22,8 @@
       kernel.kptr_restrict = 2
       kernel.dmesg_restrict = 1
       kernel.yama.ptrace_scope = 1
+      kernel.perf_event_paranoid = 3
+      kernel.kexec_load_disabled = 1
       kernel.sysrq = 0
       kernel.randomize_va_space = 2
       kernel.unprivileged_bpf_disabled = 1
@@ -36,8 +38,11 @@
       fs.suid_dumpable = 0
 
       # --- Protection pile IPv4 (anti-spoofing, SYN flood, redirections) ---
+      net.ipv4.ip_forward = 0
       net.ipv4.conf.all.rp_filter = 1
       net.ipv4.conf.default.rp_filter = 1
+      net.ipv4.conf.all.arp_ignore = 1
+      net.ipv4.conf.all.arp_announce = 2
       net.ipv4.tcp_syncookies = 1
       net.ipv4.tcp_rfc1337 = 1
       net.ipv4.conf.all.accept_redirects = 0

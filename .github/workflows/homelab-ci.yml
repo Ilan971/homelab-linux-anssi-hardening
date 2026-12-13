@@ -125,9 +125,40 @@ jobs:
           fi
           echo "Idempotence Ansible vérifiée : changed=0 ✅"
 
-          echo "=== 4. Suite de validation ANSSI BP-028 (27 contrôles) ==="
+          echo "=== 4. Suite de validation ANSSI BP-028 (34 contrôles) ==="
           docker exec dmz-debian12 bash /opt/homelab/scripts/verify-anssi-bp028.sh \
             | tee reports/anssi-bp028-checks.txt
+
+          echo "=== 4b. Sondes d'attaque SSH en direct contre le démon sshd durci ==="
+          docker exec dmz-debian12 bash -euo pipefail -c '
+            /usr/sbin/sshd
+            sleep 1
+            ssh-keygen -t ed25519 -N "" -f /tmp/ci_ed25519 -q
+            install -o admin -g admin -m 0600 /tmp/ci_ed25519.pub /home/admin/.ssh/authorized_keys
+
+            # 1. Connexion root par mot de passe -> DOIT ÉCHOUER
+            if ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o PubkeyAuthentication=no -o PasswordAuthentication=yes root@127.0.0.1 true 2>/dev/null; then
+              echo "ERREUR : connexion root acceptée !"
+              exit 1
+            fi
+            echo "  [OK] SSH live : connexion root rejetée ✅"
+
+            # 2. Connexion admin par mot de passe seul -> DOIT ÉCHOUER
+            if ssh -o StrictHostKeyChecking=no -o BatchMode=yes -o PubkeyAuthentication=no -o PreferredAuthentications=password admin@127.0.0.1 true 2>/dev/null; then
+              echo "ERREUR : authentification mot de passe acceptée !"
+              exit 1
+            fi
+            echo "  [OK] SSH live : authentification mot de passe rejetée ✅"
+
+            # 3. Connexion admin légitime par clé Ed25519 -> DOIT RÉUSSIR
+            WHO=$(ssh -i /tmp/ci_ed25519 -o StrictHostKeyChecking=no -o IdentitiesOnly=yes admin@127.0.0.1 "id -un")
+            test "${WHO}" = "admin"
+            echo "  [OK] SSH live : authentification clé Ed25519 pour admin validée (${WHO}) ✅"
+
+            # Nettoyage propre avant Lynis APRÈS
+            pkill -x sshd || true
+            rm -f /tmp/ci_ed25519 /tmp/ci_ed25519.pub /home/admin/.ssh/authorized_keys
+          ' | tee reports/ssh-live-probes.txt
 
           echo "=== 5. Audit Lynis APRÈS durcissement ==="
           docker exec dmz-debian12 lynis audit system --quick --no-colors \
@@ -148,7 +179,8 @@ jobs:
             echo "- **Lynis Hardening Index AVANT** : \`${SCORE_BEFORE} / 100\`"
             echo "- **Lynis Hardening Index APRÈS** : \`${SCORE_AFTER} / 100\` (**+${DELTA} points**)"
             echo "- **Idempotence Ansible (2e passe)** : \`changed=0, unreachable=0, failed=0\` ✅"
-            echo "- **Contrôles ANSSI BP-028** : 27/27 validés (\`sshd -T\`, \`nft -c -f\`, \`sysctl\`, \`auditd\`, \`fail2ban\`, \`umask 027\`, \`pwquality\`, permissions) ✅"
+            echo "- **Contrôles ANSSI BP-028** : 34/34 validés (\`sshd -T\`, \`nft -c -f\`, \`sysctl\`, \`auditd\`, \`fail2ban\`, \`faillock\`, \`umask 027\`, \`pwquality\`, permissions) ✅"
+            echo "- **Sondes SSH en direct (\`sshd\` live)** : \`root\` rejeté 🚫, mot de passe rejeté 🚫, clé Ed25519 \`admin\` acceptée ✅"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Lynis & ANSSI BP-028 audit report artifact
@@ -197,7 +229,9 @@ jobs:
             echo "- \`LAN (10.10.10.10) -> SEC SIEM (10.10.30.10:443)\` : **AUTORISÉ** ✅"
             echo "- \`DMZ (10.10.20.10) -> SEC SIEM (10.10.30.10:1514)\` : **AUTORISÉ** ✅"
             echo "- \`DMZ (10.10.20.10) -> LAN (10.10.10.10:22)\` : **BLOQUÉ & COMPTÉ par nftables Default Deny** 🚫"
+            echo "- \`DMZ (10.10.20.10) -> fw-router (10.10.20.100:22)\` : **BLOQUÉ & COMPTÉ par chain input drop** 🚫"
             echo "- \`DMZ (10.10.20.10) -> SEC (10.10.30.10:22,443)\` : **BLOQUÉ par Default Deny** 🚫"
+            echo "- Services \`socat\` vérifiés en **non-root (\`uid=10001 netnode\`)** ✅"
             echo "- Capture \`tcpdump\` & compteurs \`nftables\` archivés (\`network-segmentation-proof\`) ✅"
           } >> "$GITHUB_STEP_SUMMARY"
 

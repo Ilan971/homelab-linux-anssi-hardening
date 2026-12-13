@@ -9,10 +9,10 @@
     update_cache: true
     cache_valid_time: 3600
 
-- name: Déployer la prison Fail2ban SSH durcie
+- name: Déployer la configuration locale Fail2ban durcie (/etc/fail2ban/jail.local)
   ansible.builtin.template:
     src: sshd-anssi.local.j2
-    dest: /etc/fail2ban/jail.d/sshd-anssi.local
+    dest: /etc/fail2ban/jail.local
     owner: root
     group: root
     mode: "0644"

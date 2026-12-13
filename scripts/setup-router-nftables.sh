@@ -1,11 +1,23 @@
 #!/bin/sh
-# Configure la matrice de flux pare-feu nftables (Default Deny) sur fw-router
+# Configure la matrice de flux pare-feu nftables (Default Deny en input ET forward) sur fw-router
 set -eu
 
 nft -f - <<'EOF'
 flush ruleset
 
 table inet homelab_fw {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Boucle locale et réponses aux connexions établies
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid counter drop
+
+        # Bloque et comptabilise toute tentative d'accès direct au routeur (ex. DMZ -> fw-router)
+        counter log prefix "[FW-ROUTER-INPUT-DROP] " drop
+    }
+
     chain forward {
         type filter hook forward priority filter; policy drop;
 
@@ -31,5 +43,5 @@ table inet homelab_fw {
 }
 EOF
 
-echo "Matrice pare-feu nftables Default Deny chargée avec succès sur fw-router."
+echo "Matrice pare-feu nftables Default Deny (input + forward) chargée sur fw-router."
 nft list ruleset

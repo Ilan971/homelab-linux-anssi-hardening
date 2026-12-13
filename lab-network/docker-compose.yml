@@ -1,5 +1,6 @@
 # Topologie réseau cloisonnée 3 zones (LAN Admin / DMZ Web / SEC SIEM)
-# Image construite hors-ligne pour maintenir sec-net strictement internal: true (zéro accès Internet).
+# Image construite hors-ligne pour maintenir sec-net strictement internal: true.
+# Tous les services socat s'exécutent en utilisateur non-root (uid=10001 netnode via su-exec).
 
 services:
   fw-router:
@@ -38,10 +39,13 @@ services:
       - ALL
     cap_add:
       - NET_ADMIN
+      - NET_BIND_SERVICE
+      - SETUID
+      - SETGID
     command: >
       sh -c "ip route replace 10.10.20.0/24 via 10.10.10.100 &&
              ip route replace 10.10.30.0/24 via 10.10.10.100 &&
-             socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo ADMIN-SSH-LAN' &
+             su-exec netnode socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo ADMIN-SSH-LAN' &
              sleep infinity"
     networks:
       lan-net:
@@ -57,11 +61,14 @@ services:
       - ALL
     cap_add:
       - NET_ADMIN
+      - NET_BIND_SERVICE
+      - SETUID
+      - SETGID
     command: >
       sh -c "ip route replace 10.10.10.0/24 via 10.10.20.100 &&
              ip route replace 10.10.30.0/24 via 10.10.20.100 &&
-             socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo DMZ-SSH-OK' &
-             socat TCP-LISTEN:443,fork,reuseaddr EXEC:'echo DMZ-HTTPS-OK' &
+             su-exec netnode socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo DMZ-SSH-OK' &
+             su-exec netnode socat TCP-LISTEN:443,fork,reuseaddr EXEC:'echo DMZ-HTTPS-OK' &
              sleep infinity"
     networks:
       dmz-net:
@@ -77,12 +84,15 @@ services:
       - ALL
     cap_add:
       - NET_ADMIN
+      - NET_BIND_SERVICE
+      - SETUID
+      - SETGID
     command: >
       sh -c "ip route replace 10.10.10.0/24 via 10.10.30.100 &&
              ip route replace 10.10.20.0/24 via 10.10.30.100 &&
-             socat TCP-LISTEN:1514,fork,reuseaddr EXEC:'echo SIEM-AGENT-OK' &
-             socat TCP-LISTEN:443,fork,reuseaddr EXEC:'echo SIEM-GUI-OK' &
-             socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo SIEM-SSH-RESTRICTED' &
+             su-exec netnode socat TCP-LISTEN:1514,fork,reuseaddr EXEC:'echo SIEM-AGENT-OK' &
+             su-exec netnode socat TCP-LISTEN:443,fork,reuseaddr EXEC:'echo SIEM-GUI-OK' &
+             su-exec netnode socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo SIEM-SSH-RESTRICTED' &
              sleep infinity"
     networks:
       sec-net:

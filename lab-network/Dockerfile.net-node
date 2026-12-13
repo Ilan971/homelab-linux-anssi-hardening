@@ -2,11 +2,14 @@ FROM alpine:3.21
 
 RUN apk add --no-cache \
         iproute2 \
+        libcap \
         netcat-openbsd \
         nftables \
         socat \
+        su-exec \
         tcpdump \
-    && adduser -D -u 10001 netnode
+    && adduser -D -u 10001 netnode \
+    && setcap 'cap_net_bind_service=+ep' /usr/bin/socat
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=3s --retries=3 \
     CMD ip link show lo >/dev/null 2>&1 || exit 1

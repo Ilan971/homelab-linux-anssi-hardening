@@ -6,13 +6,13 @@
     update_cache: true
     cache_valid_time: 3600
 
-- name: Créer le compte d'administration dédié (sans mot de passe interactif)
+- name: Créer le compte d'administration dédié (authentification clé SSH uniquement)
   ansible.builtin.user:
     name: "{{ homelab_admin_user }}"
     shell: /bin/bash
     groups: sudo
     append: true
-    password_lock: true
+    password: "*"
     create_home: true
     state: present
 
