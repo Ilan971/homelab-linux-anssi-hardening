@@ -89,6 +89,7 @@ jobs:
 
       - name: Run Lynis BEFORE, Ansible 1st/2nd pass (idempotence), 27 ANSSI checks & Lynis AFTER
         run: |
+          set -euo pipefail
           mkdir -p reports
           docker run -d --name dmz-debian12 \
             --user root \

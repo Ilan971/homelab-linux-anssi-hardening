@@ -1,4 +1,12 @@
 ---
+- name: S'assurer que le répertoire /etc/sysctl.d existe
+  ansible.builtin.file:
+    path: /etc/sysctl.d
+    owner: root
+    group: root
+    mode: "0755"
+    state: directory
+
 - name: Déployer la politique sysctl noyau & réseau (ANSSI BP-028 R12–R25)
   ansible.builtin.copy:
     dest: /etc/sysctl.d/99-anssi-bp028.conf

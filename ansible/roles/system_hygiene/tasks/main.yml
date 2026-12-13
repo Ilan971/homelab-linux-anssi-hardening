@@ -80,6 +80,14 @@
       * hard core 0
       * soft core 0
 
+- name: S'assurer que le répertoire /etc/modprobe.d existe
+  ansible.builtin.file:
+    path: /etc/modprobe.d
+    owner: root
+    group: root
+    mode: "0755"
+    state: directory
+
 - name: Désactiver les systèmes de fichiers et protocoles réseau inutiles (modprobe blacklist)
   ansible.builtin.copy:
     dest: /etc/modprobe.d/99-anssi-blacklist.conf
