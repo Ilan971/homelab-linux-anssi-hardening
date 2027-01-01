@@ -77,7 +77,7 @@ docker exec --user 10001:10001 homelab-dmz-web \
 
 SIEM_FOUND=0
 for _ in 1 2 3 4 5; do
-  if docker exec homelab-sec-siem grep -q "${CORRELATION_ID}" /var/log/siem/dmz-remote.log 2>/dev/null; then
+  if docker exec --user 10001:10001 homelab-sec-siem grep -q "${CORRELATION_ID}" /var/log/siem/dmz-remote.log 2>/dev/null; then
     SIEM_FOUND=1
     break
   fi
@@ -86,11 +86,11 @@ done
 
 if [ "${SIEM_FOUND}" -ne 1 ]; then
   echo "ERREUR : les journaux rsyslog émis par dmz-web n'ont pas été reçus par sec-siem !"
-  docker exec homelab-sec-siem ls -la /var/log/siem || true
+  docker exec --user 10001:10001 homelab-sec-siem ls -la /var/log/siem || true
   exit 1
 fi
 
-SIEM_LOG_CONTENT="$(docker exec homelab-sec-siem cat /var/log/siem/dmz-remote.log)"
+SIEM_LOG_CONTENT="$(docker exec --user 10001:10001 homelab-sec-siem cat /var/log/siem/dmz-remote.log)"
 printf '%s\n' "${SIEM_LOG_CONTENT}" | tee "${REPORT_DIR}/siem-ingested-logs.txt"
 
 if ! grep -q 'from=10.10.20.10' <<< "${SIEM_LOG_CONTENT}"; then
