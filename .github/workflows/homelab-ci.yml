@@ -87,7 +87,7 @@ jobs:
             -f lab-network/Dockerfile.debian12-target \
             lab-network
 
-      - name: Run Lynis BEFORE, Ansible 1st/2nd pass (idempotence), 27 ANSSI checks & Lynis AFTER
+      - name: Run Lynis BEFORE, Ansible 1st/2nd pass (idempotence), 37 ANSSI checks & Lynis AFTER
         run: |
           set -euo pipefail
           mkdir -p reports
@@ -125,7 +125,7 @@ jobs:
           fi
           echo "Idempotence Ansible vérifiée : changed=0 ✅"
 
-          echo "=== 4. Suite de validation ANSSI BP-028 (34 contrôles) ==="
+          echo "=== 4. Suite de validation ANSSI BP-028 (37 contrôles) ==="
           docker exec dmz-debian12 bash /opt/homelab/scripts/verify-anssi-bp028.sh \
             | tee reports/anssi-bp028-checks.txt
 
@@ -179,7 +179,7 @@ jobs:
             echo "- **Lynis Hardening Index AVANT** : \`${SCORE_BEFORE} / 100\`"
             echo "- **Lynis Hardening Index APRÈS** : \`${SCORE_AFTER} / 100\` (**+${DELTA} points**)"
             echo "- **Idempotence Ansible (2e passe)** : \`changed=0, unreachable=0, failed=0\` ✅"
-            echo "- **Contrôles ANSSI BP-028** : 34/34 validés (\`sshd -T\`, \`nft -c -f\`, \`sysctl\`, \`auditd\`, \`fail2ban\`, \`faillock\`, \`umask 027\`, \`pwquality\`, permissions) ✅"
+            echo "- **Contrôles ANSSI BP-028** : 37/37 validés (\`sshd -T\`, \`nft -c -f\`, \`sysctl\`, \`auditd\`, \`fail2ban\`, \`rsyslog -> SIEM\`, \`faillock\`, \`umask 027\`, \`pwquality\`, permissions) ✅"
             echo "- **Sondes SSH en direct (\`sshd\` live)** : \`root\` rejeté 🚫, mot de passe rejeté 🚫, clé Ed25519 \`admin\` acceptée ✅"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -211,7 +211,7 @@ jobs:
           sleep 3
           docker compose ps
 
-      - name: Run live network isolation & pivot-block verification (8 flux + tcpdump)
+      - name: Run live network isolation, SIEM rsyslog forwarding & pivot-block verification (9 flux + rsyslog + tcpdump)
         run: |
           chmod +x scripts/test-network-isolation.sh
           bash scripts/test-network-isolation.sh network-proof
@@ -227,12 +227,12 @@ jobs:
             echo "### Preuve de cloisonnement réseau 3 zones (LAN / DMZ / SEC)"
             echo "- \`LAN (10.10.10.10) -> DMZ (10.10.20.10:22,443)\` : **AUTORISÉ** ✅"
             echo "- \`LAN (10.10.10.10) -> SEC SIEM (10.10.30.10:443)\` : **AUTORISÉ** ✅"
-            echo "- \`DMZ (10.10.20.10) -> SEC SIEM (10.10.30.10:1514)\` : **AUTORISÉ** ✅"
+            echo "- \`DMZ (10.10.20.10) -> SEC SIEM (10.10.30.10:1514)\` : **AUTORISÉ + Transfert réel \`rsyslog\` TCP vérifié de bout en bout** ✅"
             echo "- \`DMZ (10.10.20.10) -> LAN (10.10.10.10:22)\` : **BLOQUÉ & COMPTÉ par nftables Default Deny** 🚫"
             echo "- \`DMZ (10.10.20.10) -> fw-router (10.10.20.100:22)\` : **BLOQUÉ & COMPTÉ par chain input drop** 🚫"
-            echo "- \`DMZ (10.10.20.10) -> SEC (10.10.30.10:22,443)\` : **BLOQUÉ par Default Deny** 🚫"
-            echo "- Services \`socat\` vérifiés en **non-root (\`uid=10001 netnode\`)** ✅"
-            echo "- Capture \`tcpdump\` & compteurs \`nftables\` archivés (\`network-segmentation-proof\`) ✅"
+            echo "- \`DMZ (10.10.20.10) -> SEC (10.10.30.10:22,443)\` : **BLOQUÉ par Default Deny (anti-effacement de traces SIEM)** 🚫"
+            echo "- Démons \`rsyslogd\` (DMZ & SIEM) et services \`socat\` vérifiés en **non-root (\`uid=10001 netnode\`)** ✅"
+            echo "- Journaux SIEM reçus (\`siem-ingested-logs.txt\`), capture \`tcpdump\` & compteurs \`nftables\` archivés (\`network-segmentation-proof\`) ✅"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload network segmentation & tcpdump proof artifact

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Suite de validation automatisée de la conformité ANSSI BP-028 (34 contrôles + test SSH live)
+# Suite de validation automatisée de la conformité ANSSI BP-028 (37 contrôles + test SSH live)
 set -euo pipefail
 
 PASS=0
@@ -17,7 +17,7 @@ check_ok() {
   fi
 }
 
-echo "=== Vérification automatisée ANSSI BP-028 (34 contrôles) ==="
+echo "=== Vérification automatisée ANSSI BP-028 (37 contrôles) ==="
 
 # 1. Durcissement OpenSSH (vérification réelle via sshd -T)
 SSHD_DUMP="$(/usr/sbin/sshd -T 2>/dev/null || true)"
@@ -61,6 +61,9 @@ check_ok "Hygiène : permissions /etc/shadow = 640" test "$(stat -c '%a' /etc/sh
 check_ok "Hygiène : /etc/cron.allow restreint à root (600)" test "$(stat -c '%a' /etc/cron.allow)" = "600"
 check_ok "Hygiène : modprobe blacklist cramfs & usb-storage" grep -q 'install usb-storage /bin/true' /etc/modprobe.d/99-anssi-blacklist.conf
 check_ok "VPN : modèle WireGuard 0600 sans clé privée" test "$(stat -c '%a' /etc/wireguard/wg0.conf.example)" = "600"
+check_ok "SIEM : syntaxe globale rsyslog valide (rsyslogd -N1)" /usr/sbin/rsyslogd -N1
+check_ok "SIEM : transfert rsyslog 99-anssi-siem-forward.conf en mode 0640" test "$(stat -c '%a' /etc/rsyslog.d/99-anssi-siem-forward.conf)" = "640"
+check_ok "SIEM : cible rsyslog verrouillée sur 10.10.30.10:1514/TCP" grep -q 'target="10.10.30.10"' /etc/rsyslog.d/99-anssi-siem-forward.conf
 
 echo "----------------------------------------------"
 echo "Résultat ANSSI BP-028 : ${PASS} réussis / ${FAIL} échecs"

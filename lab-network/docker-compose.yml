@@ -1,6 +1,6 @@
 # Topologie réseau cloisonnée 3 zones (LAN Admin / DMZ Web / SEC SIEM)
 # Image construite hors-ligne pour maintenir sec-net strictement internal: true.
-# Tous les services socat s'exécutent en utilisateur non-root (uid=10001 netnode via su-exec).
+# Collecteur/agent rsyslogd (1514/TCP) et sondes socat exécutés en non-root (uid=10001 netnode).
 
 services:
   fw-router:
@@ -51,29 +51,6 @@ services:
       lan-net:
         ipv4_address: 10.10.10.10
 
-  dmz-web:
-    image: homelab-net-node:ci
-    container_name: homelab-dmz-web
-    user: "0:0"
-    depends_on:
-      - fw-router
-    cap_drop:
-      - ALL
-    cap_add:
-      - NET_ADMIN
-      - NET_BIND_SERVICE
-      - SETUID
-      - SETGID
-    command: >
-      sh -c "ip route replace 10.10.10.0/24 via 10.10.20.100 &&
-             ip route replace 10.10.30.0/24 via 10.10.20.100 &&
-             su-exec netnode socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo DMZ-SSH-OK' &
-             su-exec netnode socat TCP-LISTEN:443,fork,reuseaddr EXEC:'echo DMZ-HTTPS-OK' &
-             sleep infinity"
-    networks:
-      dmz-net:
-        ipv4_address: 10.10.20.10
-
   sec-siem:
     image: homelab-net-node:ci
     container_name: homelab-sec-siem
@@ -90,13 +67,40 @@ services:
     command: >
       sh -c "ip route replace 10.10.10.0/24 via 10.10.30.100 &&
              ip route replace 10.10.20.0/24 via 10.10.30.100 &&
-             su-exec netnode socat TCP-LISTEN:1514,fork,reuseaddr EXEC:'echo SIEM-AGENT-OK' &
+             su-exec netnode mkdir -p /tmp/rsyslog-work &&
+             su-exec netnode /usr/sbin/rsyslogd -n -f /etc/rsyslog/siem-collector.conf -i /tmp/rsyslog-siem.pid &
              su-exec netnode socat TCP-LISTEN:443,fork,reuseaddr EXEC:'echo SIEM-GUI-OK' &
              su-exec netnode socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo SIEM-SSH-RESTRICTED' &
              sleep infinity"
     networks:
       sec-net:
         ipv4_address: 10.10.30.10
+
+  dmz-web:
+    image: homelab-net-node:ci
+    container_name: homelab-dmz-web
+    user: "0:0"
+    depends_on:
+      - fw-router
+      - sec-siem
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_ADMIN
+      - NET_BIND_SERVICE
+      - SETUID
+      - SETGID
+    command: >
+      sh -c "ip route replace 10.10.10.0/24 via 10.10.20.100 &&
+             ip route replace 10.10.30.0/24 via 10.10.20.100 &&
+             su-exec netnode mkdir -p /tmp/rsyslog-work &&
+             su-exec netnode /usr/sbin/rsyslogd -n -f /etc/rsyslog/dmz-forwarder.conf -i /tmp/rsyslog-dmz.pid &
+             su-exec netnode socat TCP-LISTEN:22,fork,reuseaddr EXEC:'echo DMZ-SSH-OK' &
+             su-exec netnode socat TCP-LISTEN:443,fork,reuseaddr EXEC:'echo DMZ-HTTPS-OK' &
+             sleep infinity"
+    networks:
+      dmz-net:
+        ipv4_address: 10.10.20.10
 
 networks:
   lan-net:

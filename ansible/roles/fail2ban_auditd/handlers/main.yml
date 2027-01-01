@@ -10,3 +10,9 @@
     name: auditd
     state: restarted
   when: not (homelab_is_container | bool)
+
+- name: Restart rsyslog
+  ansible.builtin.service:
+    name: rsyslog
+    state: restarted
+  when: not (homelab_is_container | bool)
