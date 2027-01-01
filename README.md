@@ -44,7 +44,7 @@ flowchart LR
 Au lieu de sécuriser un serveur à la main (ce qui est long et source d'erreurs), un **script automatique Ansible** applique **6 blocs de protection** en quelques secondes :
 * **Accès verrouillé (SSH) :** impossible de se connecter en administrateur `root` ou avec un mot de passe classique — seule une **clé numérique personnelle (Ed25519)** fonctionne.
 * **Pare-feu local (`nftables`) :** ferme toutes les portes inutiles et n'accepte la maintenance que depuis le poste Admin.
-* **Vigile anti-intrusion (`Fail2ban`) & boîte noire (`Auditd`) :** bannit automatiquement après 3 mauvais essais et enregistre toute modification sensible.
+* **Vigile anti-intrusion (`Fail2ban`), boîte noire (`Auditd`) & envoi SIEM (`rsyslog`) :** bannit automatiquement après 3 mauvais essais, enregistre toute modification sensible et pousse les journaux d'authentification en TCP (`1514`) vers le serveur SIEM isolé.
 * **Mises à jour & hygiène système :** corrige automatiquement les paquets vulnérables, verrouille les permissions des fichiers sensibles et bloque les ports USB/protocoles inutiles.
 * **Accès distant chiffré (`WireGuard`) :** gabarit de tunnel VPN sécurisé (sans jamais stocker de clé privée dans Git).
 
@@ -60,10 +60,10 @@ Résultats réels observables sur le **[Run #7 (`c613554`, 4/4 contrôles verts,
 | Ce qui est testé en direct | Résultat vérifié | Preuve téléchargeable |
 | :--- | :--- | :--- |
 | **Note de sécurité du serveur (audit indépendant Lynis)** | Passe de **`55 / 100`** (vierge) à **`77 / 100`** (**`+22 points`**), 0 paquet vulnérable signalé | `lynis-anssi-audit-report` |
-| **34 vérifications officielles ANSSI BP-028** | **`34 / 34` validées** (SSH, pare-feu, noyau, permissions, mises à jour, audit) | `lynis-anssi-audit-report` |
+| **37 vérifications officielles ANSSI BP-028** | **`37 / 37` validées** (SSH, pare-feu, noyau, permissions, mises à jour, audit, transfert SIEM `rsyslog`) | `lynis-anssi-audit-report` |
 | **Vraies tentatives d'intrusion SSH en direct** | Connexion `root` **refusée 🚫**, mot de passe **refusé 🚫**, clé Ed25519 Admin **acceptée ✅** | `lynis-anssi-audit-report` |
 | **Test de répétabilité (idempotence Ansible)** | Lancer le script une 2e fois ne modifie rien (`changed=0`) : preuve d'automatisation propre | `lynis-anssi-audit-report` |
-| **Test du réseau en 3 zones (9 scénarios)** | **4 flux légitimes passent ✅**, **5 tentatives de piratage bloquées et comptées** (`DMZ ↛ Admin`, `DMZ ↛ Routeur`, `DMZ ↛ SIEM`) 🚫 | `network-segmentation-proof` (`nftables` + `tcpdump`) |
+| **Test du réseau en 3 zones + collecte SIEM réelle** | **4 flux légitimes passent ✅**, **vrai transfert `rsyslog` TCP 1514 DMZ → SIEM vérifié ✅**, **5 tentatives de piratage bloquées et comptées** (`DMZ ↛ Admin`, `DMZ ↛ Routeur`, `DMZ ↛ SIEM SSH/GUI`) 🚫 | `network-segmentation-proof` (`siem-ingested-logs`, `nftables` + `tcpdump`) |
 | **Qualité du code & absence de secrets** | **0 secret oublié (Gitleaks)**, **0 erreur (`ansible-lint`, `yamllint`, `ShellCheck`, `Trivy`)** | Gates 1 & 2 ✅ |
 
 ---
@@ -75,7 +75,7 @@ Résultats réels observables sur le **[Run #7 (`c613554`, 4/4 contrôles verts,
 cd ansible
 ansible-playbook -i inventory/hosts.ini --limit dmz_web playbooks/hardening-anssi-bp028.yml
 
-# 2. Vérifier les 34 points de conformité ANSSI
+# 2. Vérifier les 37 points de conformité ANSSI
 sudo bash scripts/verify-anssi-bp028.sh
 
 # 3. Tester le réseau cloisonné en 3 zones (avec Docker)

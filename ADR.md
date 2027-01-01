@@ -14,14 +14,14 @@ Ce document justifie les principaux arbitrages techniques retenus pour ce labora
 
 ## ADR-03 — Cloisonnement 3 zones (`LAN / DMZ / SEC`) et `sec-net` interne
 * **Décision :** Séparer strictement les flux d'administration (`10.10.10.0/24`), les services exposés (`10.10.20.0/24`) et la supervision SIEM (`10.10.30.0/24` sans sortie Internet directe via `internal: true`).
-* **Justification :** Même en cas de compromission d'un service web en DMZ, le routeur `fw-router` bloque et comptabilise toute tentative de pivot vers le LAN Admin ou vers le port SSH du SIEM (seul le port agent `1514/TCP` est ouvert de la DMZ vers le SIEM).
+* **Justification :** Même en cas de compromission d'un service web en DMZ, le routeur `fw-router` bloque et comptabilise toute tentative de pivot vers le LAN Admin ou vers les ports SSH/HTTPS du SIEM. Seul le port de collecte `1514/TCP` est ouvert de la DMZ vers le collecteur `rsyslogd` non-root du SIEM : un serveur DMZ compromis peut expédier ses journaux d'alerte sans jamais pouvoir s'authentifier sur le SIEM pour effacer ses traces.
 
 ## ADR-04 — Authentification SSH exclusivement par clé publique (`AuthenticationMethods publickey`)
 * **Décision :** Interdire `root` en SSH, désactiver l'authentification par mot de passe et restreindre les algorithmes aux courbes/chiffrements modernes conformes ANSSI (`curve25519`, `chacha20-poly1305`, `aes256-gcm`, `hmac-sha2-512-etm`).
 * **Justification :** Neutralise les attaques par dictionnaire / credential stuffing même si Fail2ban est contourné par des IPs distribuées.
 
 ## ADR-05 — Validation continue en CI (Debian 12 + Lynis + Réseau live) & limites assumées du mode conteneur
-* **Décision :** Exécuter le durcissement réel, l'idempotence Ansible, les 27 contrôles ANSSI BP-028 et l'audit Lynis avant/après dans GitHub Actions, tout en utilisant `homelab_is_container=true` uniquement pour sauter `sysctl --system` et `systemctl` qui dépendent du noyau hôte.
+* **Décision :** Exécuter le durcissement réel, l'idempotence Ansible, les 37 contrôles ANSSI BP-028, l'audit Lynis avant/après et le transfert réel `rsyslog` TCP `1514` à travers le réseau cloisonné dans GitHub Actions, tout en utilisant `homelab_is_container=true` uniquement pour sauter `sysctl --system` et `systemctl` qui dépendent du noyau hôte.
 * **Justification :** Permet une preuve publique, reproductible et vérifiable à chaque commit sans dépendre d'un hyperviseur local. Les recommandations nécessitant un noyau/disque dédié (partitionnement séparé `/tmp`, `/var`, `/var/log` avec `noexec,nosuid,nodev`, Secure Boot, chiffrement LUKS) sont documentées pour le déploiement sur VM/VPS nu.
 
 ## ADR-06 — Zéro secret commité (modèle WireGuard `*.example` + Gitleaks)

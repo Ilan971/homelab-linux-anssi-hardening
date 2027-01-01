@@ -6,4 +6,5 @@
 *.ini text eol=lf
 *.cfg text eol=lf
 *.md text eol=lf
+*.conf text eol=lf
 Dockerfile* text eol=lf

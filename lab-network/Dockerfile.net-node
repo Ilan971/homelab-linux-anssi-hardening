@@ -3,13 +3,28 @@ FROM alpine:3.21
 RUN apk add --no-cache \
         iproute2 \
         libcap \
+        logger \
         netcat-openbsd \
         nftables \
+        rsyslog \
         socat \
         su-exec \
         tcpdump \
     && adduser -D -u 10001 netnode \
-    && setcap 'cap_net_bind_service=+ep' "$(readlink -f /usr/bin/socat)"
+    && setcap 'cap_net_bind_service=+ep' "$(readlink -f /usr/bin/socat)" \
+    && mkdir -p /etc/rsyslog /var/log/siem \
+    && chown 10001:10001 /var/log/siem \
+    && chmod 0750 /var/log/siem
+
+COPY rsyslog-siem.conf /etc/rsyslog/siem-collector.conf
+COPY rsyslog-dmz.conf /etc/rsyslog/dmz-forwarder.conf
+
+RUN chmod 0644 /etc/rsyslog/siem-collector.conf /etc/rsyslog/dmz-forwarder.conf \
+    && su-exec netnode mkdir -p /tmp/rsyslog-work \
+    && su-exec netnode /usr/sbin/rsyslogd -N1 -f /etc/rsyslog/siem-collector.conf \
+    && su-exec netnode /usr/sbin/rsyslogd -N1 -f /etc/rsyslog/dmz-forwarder.conf \
+    && rm -rf /tmp/rsyslog-work /tmp/rsyslog-dmz.sock /var/log/siem/* \
+    && chown -R 10001:10001 /var/log/siem
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=3s --retries=3 \
     CMD ip link show lo >/dev/null 2>&1 || exit 1

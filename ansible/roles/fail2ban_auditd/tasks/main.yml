@@ -49,7 +49,24 @@
       -a always,exit -F arch=b64 -S init_module,delete_module -k kernel_modules
   notify: Restart auditd
 
-- name: Activer Fail2ban et Auditd au démarrage
+- name: S'assurer que /etc/rsyslog.d existe
+  ansible.builtin.file:
+    path: /etc/rsyslog.d
+    owner: root
+    group: root
+    mode: "0755"
+    state: directory
+
+- name: Configurer le transfert centralisé des journaux vers le SIEM isolé (1514/TCP)
+  ansible.builtin.template:
+    src: 99-anssi-siem-forward.conf.j2
+    dest: /etc/rsyslog.d/99-anssi-siem-forward.conf
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Restart rsyslog
+
+- name: Activer Fail2ban, Auditd et Rsyslog au démarrage
   ansible.builtin.service:
     name: "{{ item }}"
     enabled: true
@@ -57,4 +74,5 @@
   loop:
     - fail2ban
     - auditd
+    - rsyslog
   when: not (homelab_is_container | bool)

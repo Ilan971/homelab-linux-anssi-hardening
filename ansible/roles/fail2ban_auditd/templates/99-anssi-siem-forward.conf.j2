@@ -1,0 +1,12 @@
+# Transfert centralisé des journaux de sécurité vers le SIEM isolé (ANSSI BP-028) — géré par Ansible
+# Envoi fiable en TCP (port {{ homelab_siem_port }}) avec file mémoire anti-perte
+auth,authpriv.*,kern.*,daemon.* action(
+  type="omfwd"
+  target="{{ homelab_siem_ip | regex_replace('/32$', '') }}"
+  port="{{ homelab_siem_port }}"
+  protocol="tcp"
+  action.resumeRetryCount="-1"
+  action.resumeInterval="5"
+  queue.type="LinkedList"
+  queue.size="10000"
+)
